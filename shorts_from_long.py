@@ -115,7 +115,8 @@ problems = short notes, [] if none."""
 
 
 def today():
-    return datetime.now(timezone.utc).date()
+    # the owner's day (PKT): slot 1 = 21:00 PKT, slot 2 = 00:30 PKT, as in the manual ledger
+    return datetime.now(timezone(timedelta(hours=5))).date()
 
 
 def load(p, default):
