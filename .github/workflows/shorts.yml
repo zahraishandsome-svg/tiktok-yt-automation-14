@@ -1,0 +1,45 @@
+name: Shorts - Channel 6 Brenda, cut from her long vlogs (slot 1 16:00 UTC, slot 2 19:30 UTC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      slot: {description: "1 (newest long videos first) or 2 (evergreen)", required: true, default: "1"}
+      dry_run: {description: "Make the Short but do not upload it", required: false, default: "false"}
+      src: {description: "Optional: cut from this TikTok id only", required: false, default: ""}
+
+concurrency:
+  group: channel_6-data
+  cancel-in-progress: false
+
+env:
+  DB_PAGE_ID: channel_6
+
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          client_secret: ${{ secrets.CHANNEL_6_CLIENT_SECRET }}
+          token: ${{ secrets.CHANNEL_6_TOKEN }}
+          cookies: ${{ secrets.TIKTOK_COOKIES }}
+      - name: Make + upload one Short
+        env:
+          # Owner rule (18 Dec 2026): these Shorts use the Claude SUBSCRIPTION only - no API key here
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_VIA: subscription
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+        run: |
+          ARGS="--channel channel_6 --slot ${{ github.event.inputs.slot }}"
+          [ "${{ github.event.inputs.dry_run }}" = "true" ] && ARGS="$ARGS --dry-run"
+          [ -n "${{ github.event.inputs.src }}" ] && ARGS="$ARGS --src ${{ github.event.inputs.src }}"
+          python shorts_from_long.py $ARGS
+      - name: Commit data
+        if: always()
+        uses: ./.github/actions/commit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "short-slot${{ github.event.inputs.slot }}-${{ github.run_id }}", path: out_shorts/, retention-days: 14}

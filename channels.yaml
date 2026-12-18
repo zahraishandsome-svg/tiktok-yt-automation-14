@@ -1,0 +1,76 @@
+# TikTok to YouTube Channel Pairs
+
+channels:
+  - id: channel_6
+    # Owner 2026-12-19: "brenda waly channel ko bhi cloud pr ly ao manual se nikal kr" -> moved from
+    # the daily manual Studio uploads (12 Nov - 18 Dec) into the cloud workflow. US college girl
+    # (University of Alabama) day-in-my-life / GRWM / gameday / travel vlogs, English, she shows her face.
+    tiktok_username: "queenbrendaolives"
+    # Listing by handle failed in the manual runs; list by secUid (yt-dlp tiktokuser:<secUid>).
+    tiktok_secuid: "MS4wLjABAAAAFdEJw_1H9BuMIxYsQ0niSUfqJnwZTMuZbRp7G97MVLXI5QGAw3l4qkEw_qNupnKj"
+    youtube_channel_name: "Brenda Oliveira"
+    # The Google account that owns this YouTube channel.
+    google_credentials_file: "credentials/channel_6_client_secret.json"
+    oauth_token_file: "tokens/channel_6_token.json"
+    videos_per_day: 1
+    description_footer: ""
+    default_tags:
+      - college vlog
+      - day in my life
+      - university of alabama
+      - college life
+      - grwm
+    youtube_category_id: "22"
+    enabled: true
+    # Claude writes the English title + description from frames AND her own words (transcript).
+    ai_longform_metadata: English
+    ai_meta_model: claude-opus-5-5
+    ai_meta_frames: 16
+    ai_meta_width: 432
+    ai_meta_transcript: true
+    max_retry_days: 7
+    shorts_max_seconds: 180
+    # Same plan as the manual runs: ONE long video a day (3 min+, original 9:16, best quality),
+    # days alternate LATEST (newest unposted) and POPULAR (most viewed unposted).
+    upload_mode: long_alternate
+    alternate:
+      min_seconds: 180
+      # 19 Dec 2026 is a POPULAR day (the last manual upload, 18 Dec, was a latest one).
+      start_date: "2026-12-19"
+      start_kind: popular
+      # Her newest vlogs often have only 720p for a while: the manual runs uploaded the 720p then.
+      latest_requires_1080: false
+    # Out-of-season clips are passed over (manual runs skipped Halloween populars in Dec).
+    off_season:
+      - pattern: "(?i)hallowe|halloweek|spooky"
+        months: [9, 10, 11]
+    source_catalog: data/source_catalog_queenbrendaolives.json
+    max_download_candidates: 5
+    ai_niche: >-
+      Brenda Oliveira: a US college girl at the University of Alabama (sorority life, classes, finals,
+      gamedays, nights out, GRWM, travel and trips home to Connecticut). The video is her own vertical
+      phone vlog; the TRANSCRIPT of what she says is the truth about the story - use its most specific,
+      surprising TRUE detail. TITLE exactly like the top creators of this niche (Nicole Laeno ...) and
+      like this channel's earlier titles: FORMAT WORDS in caps (REALISTIC COLLEGE DAY IN MY LIFE, GRWM
+      for a NIGHT OUT, FINALS WEEK DAY IN MY LIFE, TRAVEL DAY, SUNDAY RESET, GROCERY HAUL ...) often
+      with "@ alabama", then the curiosity detail in *asterisks* in lowercase, e.g.
+      REALISTIC COLLEGE DAY IN MY LIFE @ alabama *laptop died before my test* /
+      FINALS WEEK DAY IN MY LIFE @ alabama *my two finals are 30 minutes apart* /
+      HOME FOR WINTER BREAK VLOG *my mom hid her own birthday at hibachi*.
+      45-90 characters (never over 100), at most one emoji, no hashtags in the title, never a fact the
+      video does not show, and a different format phrase + detail from the earlier titles. Caps for the
+      format words only (this overrides the general no-ALL-CAPS rule). DESCRIPTION in English, first
+      person, her voice: 2-4 short lines about what happens (true facts only, no friends' full names,
+      no addresses, no class schedules), one line inviting viewers to subscribe and comment, last line
+      4-5 hashtags (#collegelife #dayinmylife #alabama #rolltide ...). No links, no timestamps, under
+      600 characters.
+    thumbnail_style: us_college_vlog
+    thumbnail_frames: 24
+    repost_fallback: false
+    slot_publish_times_utc:
+      1: "17:00"   # 22:00 PKT = 12:00 ET (same time as the manual uploads)
+    # 2 Shorts a day cut from her OWN long vlogs on this channel (owner 18 Dec 2026), made by
+    # shorts_from_long.py; Claude SUBSCRIPTION only for these (owner rule), never the API key.
+    cut_shorts:
+      per_day: 2
+      times_utc: ["16:00", "19:30"]   # 11:00 ET and 14:30 ET (same as the manual tasks)
