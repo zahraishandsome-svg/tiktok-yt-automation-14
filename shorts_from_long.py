@@ -27,7 +27,7 @@ import sqlite3
 import sys
 import tempfile
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
