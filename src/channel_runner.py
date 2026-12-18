@@ -1313,11 +1313,25 @@ def _run_viral_long_short(channel, video, slot, run_id, dry_run, result):
         lang = channel.get("ai_longform_metadata")
         if lang:
             from . import ai_metadata
-            meta = ai_metadata.write(local_file, video.get("title") or "", lang, channel_id, video["id"],
-                                     db._get_db_path(), niche=channel.get("ai_niche"), kind=kind)
+            try:
+                meta = ai_metadata.write(local_file, video.get("title") or "", lang, channel_id, video["id"],
+                                         db._get_db_path(), niche=channel.get("ai_niche"), kind=kind,
+                                         skip_rules=channel.get("ai_skip_rules"))
+            except ai_metadata.ClaudeUnavailable as exc:
+                # owner 2026-12-19: no upload without Claude's supervision; the retry job tries again
+                logger.error("[%s] Claude unavailable (API key and subscription) - nothing uploaded: %s",
+                             channel_id, exc)
+                cleanup_download(local_file)
+                db.finish_run(run_id, "failed", error_message="Claude unavailable")
+                result["status"] = "failed"
+                result["error"] = "Claude unavailable - no upload without AI supervision"
+                return
             if meta and meta.get("is_ad"):
                 logger.info("[%s] Claude says %s is an advert - skipping it", channel_id, video["id"])
                 return _skip("advert / sponsored clip (Claude)")
+            if meta and not meta.get("worth_uploading", True):
+                logger.info("[%s] Claude passes on %s: %s", channel_id, video["id"], meta.get("why"))
+                return _skip(f"Claude: not worth uploading - {meta.get('why', '')[:150]}")
             if meta:
                 title, desc = meta["title"], meta["description"]
 
@@ -1487,6 +1501,7 @@ def _run_long_alternate(channel, video, slot, run_id, dry_run, result):
                                          db._get_db_path(), niche=channel.get("ai_niche"), kind="long",
                                          model=channel.get("ai_meta_model"),
                                          n_frames=channel.get("ai_meta_frames"),
+                                         skip_rules=channel.get("ai_skip_rules"),
                                          width=channel.get("ai_meta_width"), transcript=transcript)
             except ai_metadata.ClaudeUnavailable as exc:
                 # owner 2026-12-19: no upload without Claude's supervision; the retry job tries again

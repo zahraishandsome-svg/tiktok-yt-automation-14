@@ -67,8 +67,9 @@ place (even when it names the restaurant or vendor) is NOT an advert: false.
 
 WORTH_UPLOADING (owner 2026-12-19: Claude supervises every pick): would this clip do well on this
 channel with its audience? false ONLY when it would clearly do badly: boring filler with no story,
-moment or payoff, mostly an advert, off-season (e.g. Halloween content in December), a minor as the
-main focus, alcohol / bar focus, insults about people or groups, or it cannot be understood alone.
+moment or payoff, mostly an advert, off-season (e.g. Halloween or Christmas content far from that
+date), insults about people or groups, or it cannot be understood alone, or it breaks one of the
+CHANNEL SKIP RULES when they are given. Children in a family channel's clips are normal and pass.
 Popular, relatable, funny, sweet or satisfying clips pass. why = one short sentence.
 
 When the request says the upload is a YouTube SHORT, write a Shorts title: 30-60 characters,
@@ -122,7 +123,8 @@ def title_for(db_path: Path, channel_id: str, tiktok_video_id: str) -> Optional[
 def write(video_path: Path, caption: str, lang: str, channel_id: str, tiktok_video_id: str,
           db_path: Path, niche: Optional[str] = None, kind: str = "long",
           model: Optional[str] = None, n_frames: Optional[int] = None,
-          width: Optional[int] = None, transcript: Optional[str] = None) -> Optional[dict]:
+          width: Optional[int] = None, transcript: Optional[str] = None,
+          skip_rules: Optional[str] = None) -> Optional[dict]:
     """Return {"title", "description", "is_ad", "worth_uploading", "why"}.
     Owner 2026-12-19: no upload without Claude - raises ClaudeUnavailable when neither the API key
     nor the subscription works (the caller then uploads nothing this run)."""
@@ -136,6 +138,8 @@ def write(video_path: Path, caption: str, lang: str, channel_id: str, tiktok_vid
                                                             "data": base64.b64encode(f.read_bytes()).decode()}})
         content.append({"type": "text", "text": f"Original caption: {caption or '(none)'}\nLanguage: {lang}\n"
                         f"Upload type: {'YouTube SHORT' if kind == 'short' else 'LONG YouTube video'}"})
+        if skip_rules:
+            content.append({"type": "text", "text": "CHANNEL SKIP RULES (worth_uploading false when broken): " + skip_rules})
         if transcript:
             content.append({"type": "text", "text": "TRANSCRIPT of what the creator says (automatic, may have "
                             "small errors; the truth about the story):\n" + transcript[:14000]})
@@ -166,6 +170,57 @@ def write(video_path: Path, caption: str, lang: str, channel_id: str, tiktok_vid
         raise
     except Exception as exc:  # noqa: BLE001 - frames etc. failed: still no upload without Claude
         raise ClaudeUnavailable(f"ai_metadata failed: {str(exc)[:250]}") from exc
+
+
+JUDGE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["what_happens", "is_ad", "worth_uploading", "why"],
+    "properties": {
+        "what_happens": {"type": "string"},
+        "is_ad": {"type": "boolean"},
+        "worth_uploading": {"type": "boolean"},
+        "why": {"type": "string"},
+    },
+}
+
+JUDGE_SYSTEM = """You check a clip before it is reposted from the creator's TikTok to their YouTube
+channel. You see frames from it in order plus the creator's original caption. First work out what
+actually happens, then answer IS_AD and WORTH_UPLOADING exactly as defined below.
+""" + SYSTEM[SYSTEM.index("IS_AD:"):SYSTEM.index("When the request says")]
+
+
+def judge(video_path: Path, caption: str, channel_id: str, niche: Optional[str] = None,
+          skip_rules: Optional[str] = None, kind: str = "short", model: Optional[str] = None,
+          n_frames: Optional[int] = None, width: Optional[int] = None) -> dict:
+    """Claude's pick check for uploads that keep the creator's own caption as the title.
+    Returns {"is_ad", "worth_uploading", "why", "what_happens"}; raises ClaudeUnavailable."""
+    from . import claude_call
+    try:
+        with tempfile.TemporaryDirectory(prefix="judge_") as tmp:
+            content = []
+            for i, f in enumerate(_frames(Path(video_path), Path(tmp), n_frames or N_FRAMES, width or 384)):
+                content.append({"type": "text", "text": f"frame {i + 1}"})
+                content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                            "data": base64.b64encode(f.read_bytes()).decode()}})
+        content.append({"type": "text", "text": f"Original caption: {caption or '(none)'}\n"
+                        f"Upload type: {'YouTube SHORT' if kind == 'short' else 'LONG YouTube video'}"})
+        if niche:
+            content.append({"type": "text", "text": "CHANNEL NICHE: " + niche})
+        if skip_rules:
+            content.append({"type": "text", "text": "CHANNEL SKIP RULES (worth_uploading false when broken): " + skip_rules})
+        try:
+            d = claude_call.structured(JUDGE_SYSTEM, content, JUDGE_SCHEMA, model=model or MODEL, max_tokens=1500)
+        except Exception as exc:  # noqa: BLE001
+            raise ClaudeUnavailable(str(exc)[:300]) from exc
+        logger.info("[%s] Claude check: worth=%s ad=%s (%s)", channel_id, d.get("worth_uploading"),
+                    d.get("is_ad"), (d.get("why") or "")[:150])
+        return {"is_ad": bool(d.get("is_ad")), "worth_uploading": bool(d.get("worth_uploading", True)),
+                "why": d.get("why") or "", "what_happens": d.get("what_happens") or ""}
+    except ClaudeUnavailable:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise ClaudeUnavailable(f"judge failed: {str(exc)[:250]}") from exc
 
 
 class ClaudeUnavailable(RuntimeError):

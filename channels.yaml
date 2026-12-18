@@ -28,6 +28,8 @@ channels:
     ai_meta_frames: 16
     ai_meta_width: 432
     ai_meta_transcript: true
+    # Brenda-only pick rules (her audience: US college girls; YouTube ad-friendly)
+    ai_skip_rules: "a child or younger sibling as the main focus; drinking, bars or partying with alcohol as the main focus"
     max_retry_days: 7
     shorts_max_seconds: 180
     # Same plan as the manual runs: ONE long video a day (3 min+, original 9:16, best quality),
