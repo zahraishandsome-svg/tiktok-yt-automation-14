@@ -14,7 +14,7 @@ brenda-shorts tasks. Owner rule: the AI here is the Claude SUBSCRIPTION only, ne
 4. src/vshort.py renders it (1080x1920, hook + captions, jump-cuts, 1.05x).
 5. Claude checks a frame strip of the result (text never on her face, readable, safe zone, her own
    TikTok text not clashing) and the spoken words (story makes sense alone, ends on the payoff).
-6. Upload as a public Short (not for kids) with the full vlog linked in the description.
+6. Upload as a public Short (not for kids); description = her line + hashtags, no links (owner 19 Dec).
 Ledger: data/shorts_used.json (never the same range +-30 s of a source, never a repeated hook/title).
 """
 import argparse
@@ -318,7 +318,8 @@ def make_one(channel, tid, info, ledger, work):
 def upload(channel, p, res, yt_long):
     from googleapiclient.http import MediaFileUpload
     from thumbnails import youtube
-    desc = f"{p['description'].strip()}\n\nFull vlog: https://youtu.be/{yt_long}\n\n{p['hashtags'].strip()}"
+    # owner 2026-12-19: no vlog link in the description (nobody clicks it)
+    desc = f"{p['description'].strip()}\n\n{p['hashtags'].strip()}"
     body = {"snippet": {"title": p["title"][:100], "description": desc[:4900],
                         "tags": ["college vlog", "college life", "alabama", "day in my life", "shorts"],
                         "categoryId": str(channel.get("youtube_category_id", "22"))},
