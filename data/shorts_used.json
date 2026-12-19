@@ -93,5 +93,33 @@
   "title": "I fell asleep at the airport and woke up at the wrong gate 😭 #collegelife #alabama #shorts",
   "yt": "K_FT5N_8Qi0",
   "note": "vidIQ froze the upload tab after picking Related video; finished via Edit draft in a fresh tab, which published with the filename title; title/description/related video fixed on the edit page right after (API confirmed)"
+ },
+ {
+  "date": "2026-12-19",
+  "slot": "1",
+  "src": "7720072332110269709",
+  "yt_long": "aXZqwyzqi-g",
+  "cuts": [
+   [
+    242.02,
+    258.6
+   ],
+   [
+    272.06,
+    279.2
+   ],
+   [
+    289.18,
+    306.31
+   ]
+  ],
+  "hook": [
+   "TRADER JOE'S DEBUT",
+   "*then i saw the sausage*"
+  ],
+  "title": "My first Trader Joe's trip and one item genuinely scared me 😭 #traderjoes #collegelife #shorts",
+  "yt": "PCyPMe9xFFM",
+  "seconds": 34.51,
+  "by": "cloud shorts_from_long.py"
  }
 ]
