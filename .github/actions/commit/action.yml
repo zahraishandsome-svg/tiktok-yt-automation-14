@@ -13,6 +13,7 @@ runs:
         git config user.email "github-actions[bot]@users.noreply.github.com"
         for i in 1 2 3; do
           git fetch -q origin main && git reset -q --hard origin/main
+          [ -f /tmp/keep/channel_6.db ] && [ -f data/channel_6.db ] && python scripts/keep_uploads.py /tmp/keep/channel_6.db data/channel_6.db
           for f in /tmp/keep/*; do [ -f "$f" ] && cp "$f" data/; done
           [ -d /tmp/keep/words ] && mkdir -p data/words && cp /tmp/keep/words/* data/words/ 2>/dev/null
           git add -f data/channel_6.db data/shorts_*.json data/words 2>/dev/null

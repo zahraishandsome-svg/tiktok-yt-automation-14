@@ -14,11 +14,15 @@ CACHE_TTL_HOURS, which keeps a daily run to one fetch.
 
 import json
 import logging
+import os
 import re
 import subprocess
 import sys
 import time
 import unicodedata
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Set
 
@@ -111,6 +115,55 @@ def load_index(channel_id: str, youtube_channel: Optional[str],
     }, ensure_ascii=False), encoding="utf-8")
     logger.info("[%s] channel listing: %d titles already uploaded", channel_id, len(titles))
     return titles
+
+
+def recent_longs(youtube_channel: Optional[str], newest: int = 15, min_seconds: int = 180) -> Optional[list]:
+    """The newest long videos YouTube itself shows: [{id, title, seconds, published}], or None if it cannot be asked.
+
+    Titles cannot catch a double here, because Claude writes a new title every time. Time and length can."""
+    key = os.environ.get("YT_API_KEY")
+    if not key or not youtube_channel:
+        return None
+    api = "https://www.googleapis.com/youtube/v3/"
+    try:
+        def get(what, **q):
+            with urllib.request.urlopen(f"{api}{what}?{urllib.parse.urlencode({**q, 'key': key})}", timeout=30) as r:
+                return json.load(r)
+        ids = [i["contentDetails"]["videoId"] for i in
+               get("playlistItems", part="contentDetails", playlistId="UU" + youtube_channel[2:], maxResults=min(50, newest * 3))["items"]]
+        rows = get("videos", part="snippet,contentDetails", id=",".join(ids))["items"] if ids else []
+    except Exception as exc:                        # never print the address: it holds the key
+        logger.warning("YouTube could not be asked for the newest uploads (%s)", type(exc).__name__)
+        return None
+    out = []
+    for v in rows:
+        m = re.match(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", v["contentDetails"]["duration"])
+        sec = sum(int(a or 0) * f for a, f in zip(m.groups(), (86400, 3600, 60, 1)))
+        # length 0 = still processing: a long video that went up a moment ago looks like this
+        if sec >= min_seconds or sec == 0:
+            out.append({"id": v["id"], "title": v["snippet"]["title"], "seconds": sec,
+                        "published": datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))})
+    return out[:newest]
+
+
+def long_since(rows: Optional[list], hours: float, now: Optional[datetime] = None) -> Optional[dict]:
+    """The long video that went up in the last `hours`, if there is one."""
+    now = now or datetime.now(timezone.utc)
+    return next((r for r in rows or [] if (now - r["published"]).total_seconds() < hours * 3600), None)
+
+
+_STOCK = set("a an the in on at my i me it is was be to of and or for with day life vlog grwm come get ready alabama bama college shorts".split())
+
+
+def twin(rows: Optional[list], seconds: float, title: str) -> Optional[dict]:
+    """A video on the channel with the same length AND the same story in its title: the same clip under a new name."""
+    words = lambda t: {w for w in re.findall(r"[a-z0-9']+", normalise(t)) if w not in _STOCK}
+    a = words(title)
+    for r in rows or []:
+        b = words(r["title"])
+        if abs(r["seconds"] - seconds) <= 2 and a and b and len(a & b) / min(len(a), len(b)) >= .5:
+            return r
+    return None
 
 
 def remember(channel_id: str, title: str) -> None:

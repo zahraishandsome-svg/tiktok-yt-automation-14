@@ -83,6 +83,20 @@ def run_channel(channel: Dict[str, Any], slot: int, dry_run: bool = False) -> Di
             result["status"] = "skipped"
             return result
 
+        # Second lock, and it does not trust our own records: one long video a day means one, so ask YouTube.
+        # 22 Dec 2026: the database had lost the first upload and the retry put the same vlog up again.
+        gap = float(channel.get("min_hours_between_longs") or 0)
+        if gap and not dry_run:
+            up = yt_index.long_since(yt_index.recent_longs(channel.get("youtube_channel_id")), gap)
+            if up:
+                known = db.get_connection().execute("SELECT 1 FROM posted_videos WHERE youtube_video_id = ?", (up["id"],)).fetchone()
+                (logger.info if known else logger.error)(
+                    "[%s] YouTube already shows today's long video (%s) - nothing more goes up%s", channel_id, up["id"],
+                    "" if known else ". OUR DATABASE DID NOT KNOW IT")
+                db.finish_run(run_id, "skipped")
+                result["status"] = "skipped"
+                return result
+
         # Sync channel to DB registry
         db.upsert_channel(channel)
 
@@ -1531,6 +1545,17 @@ def _run_long_alternate(channel, video, slot, run_id, dry_run, result):
                 return _skip(f"Claude: not worth uploading - {meta.get('why', '')[:150]}")
             title, desc = meta["title"], meta["description"]
 
+    if not dry_run and title:
+        same = yt_index.twin(yt_index.recent_longs(channel.get("youtube_channel_id")), float(dur), title)
+        if same:
+            logger.error("[%s] %s is already on the channel as %s (same length, same story) - written down, not uploaded again",
+                         channel_id, video["id"], same["id"])
+            db.mark_uploaded(channel_id, video["id"], same["id"], format_type="longform", tiktok_url=video.get("url"),
+                             tiktok_title=video.get("title"), tiktok_timestamp=video.get("timestamp"))
+            cleanup_download(local_file)
+            db.finish_run(run_id, "skipped")
+            result["status"], result["error"], result["retry_next_candidate"] = "failed", "already on the channel", True
+            return
     youtube_id = _upload_video(channel, video, local_file, False, slot, dry_run,
                                title_override=title, description_override=desc)
     if youtube_id:

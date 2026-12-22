@@ -9,6 +9,8 @@ channels:
     # Listing by handle failed in the manual runs; list by secUid (yt-dlp tiktokuser:<secUid>).
     tiktok_secuid: "MS4wLjABAAAAFdEJw_1H9BuMIxYsQ0niSUfqJnwZTMuZbRp7G97MVLXI5QGAw3l4qkEw_qNupnKj"
     youtube_channel_name: "Brenda Oliveira"
+    youtube_channel_id: UCc-wdmrT3d8aoCKass2O-3A      # YouTube itself is asked before every long upload
+    min_hours_between_longs: 12
     # The Google account that owns this YouTube channel.
     google_credentials_file: "credentials/channel_6_client_secret.json"
     oauth_token_file: "tokens/channel_6_token.json"
